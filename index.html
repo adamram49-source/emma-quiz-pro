@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>החידון של אמה</title>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+    <style>
+        /* הגדרות צבעים ומשתנים חדשים */
+        :root { 
+            --primary: #ff4757; 
+            --secondary: #2f3542; 
+            --accent: #ffa502;
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --glass: rgba(255, 255, 255, 0.9);
+            --glass-border: rgba(255, 255, 255, 0.2);
+        }
+
+        body { 
+            font-family: 'Varela Round', sans-serif; 
+            background: var(--bg-gradient); 
+            background-attachment: fixed;
+            margin: 0; 
+            direction: rtl; 
+            min-height: 100vh; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            color: #2f3542;
+        }
+
+        #app { 
+            width: 95%; 
+            max-width: 500px; 
+            background: var(--glass); 
+            backdrop-filter: blur(10px);
+            border-radius: 40px; 
+            box-shadow: 0 25px 50px rgba(0,0,0,0.2); 
+            padding: 30px; 
+            position: relative; 
+            overflow: hidden; 
+            border: 1px solid var(--glass-border);
+        }
+
+        /* עיצוב כותרות */
+        h1, h2, h3 { color: #2f3542; margin-top: 0; }
+
+        .screen { display: none; flex-direction: column; animation: slideUp 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .active { display: flex; }
+
+        @keyframes slideUp { 
+            from { opacity: 0; transform: translateY(30px) scale(0.95); } 
+            to { opacity: 1; transform: translateY(0) scale(1); } 
+        }
+
+        /* כפתור מעוצב מחדש */
+        .btn { 
+            background: linear-gradient(to right, #ff4757, #ff6b81); 
+            color: white; 
+            border: none; 
+            padding: 18px 30px; 
+            border-radius: 20px; 
+            font-weight: 800; 
+            cursor: pointer; 
+            margin-top: 20px; 
+            font-size: 1.2rem; 
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 10px 20px rgba(255, 71, 87, 0.3);
+            letter-spacing: 0.5px;
+        }
+        .btn:hover { 
+            transform: translateY(-3px); 
+            box-shadow: 0 15px 25px rgba(255, 71, 87, 0.4);
+            filter: brightness(1.1);
+        }
+
+        /* קטגוריות - מראה של כרטיסיות צפות */
+        .cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 25px; }
+        .cat-card { 
+            background: white; 
+            border-radius: 25px; 
+            padding: 15px; 
+            cursor: pointer; 
+            border: 2px solid transparent; 
+            transition: all 0.3s ease; 
+            position: relative; 
+            text-align: center;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.05);
+        }
+        .cat-card:hover { 
+            transform: translateY(-5px);
+            border-color: var(--primary);
+            box-shadow: 0 12px 20px rgba(255, 71, 87, 0.15);
+        }
+        .cat-card img { 
+            width: 100%; 
+            height: 120px; 
+            object-fit: cover; 
+            border-radius: 18px; 
+            margin-bottom: 12px; 
+            background: #f1f2f6; 
+        }
+        .cat-card.done { 
+            background: #e1e1e1;
+            opacity: 0.8; 
+            pointer-events: none; 
+            filter: grayscale(0.5);
+        }
+        .cat-card.done::after { 
+            content: "✅"; 
+            position: absolute; 
+            top: -10px; 
+            right: -10px; 
+            font-size: 1.8rem; 
+            background: white; 
+            border-radius: 50%; 
+            width: 45px; 
+            height: 45px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            animation: pop 0.4s ease;
+        }
+
+        @keyframes pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+
+        /* תשובות - מראה נקי ומודרני */
+        .ans-btn { 
+            background: white;
+            border: 2px solid #f1f2f6; 
+            padding: 18px; 
+            margin: 10px 0; 
+            border-radius: 18px; 
+            cursor: pointer; 
+            font-weight: 600; 
+            transition: all 0.25s ease; 
+            text-align: center;
+            font-size: 1.05rem;
+            color: #57606f;
+        }
+        .ans-btn:hover { 
+            background: #fffafa; 
+            border-color: var(--primary); 
+            color: var(--primary);
+            padding-right: 25px;
+        }
+
+        /* אינפוט מעוצב */
+        input { 
+            width: 85%; 
+            padding: 18px; 
+            border-radius: 20px; 
+            border: 2px solid #f1f2f6; 
+            margin: 25px auto; 
+            text-align: center; 
+            font-size: 1.2rem; 
+            outline: none;
+            transition: border-color 0.3s;
+            font-family: inherit;
+        }
+        input:focus { border-color: var(--primary); }
+
+        /* סרגל ניקוד צף */
+        .score-bar { 
+            position: absolute; 
+            top: 25px; 
+            left: 25px; 
+            background: var(--primary);
+            color: white; 
+            padding: 5px 15px;
+            border-radius: 12px;
+            font-weight: bold; 
+            box-shadow: 0 4px 10px rgba(255, 71, 87, 0.3);
+            font-size: 0.9rem;
+        }
+
+        /* פידבק משופר */
+        .feedback { 
+            position: fixed; 
+            inset: 0; 
+            background: rgba(47, 53, 66, 0.95); 
+            display: none; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            z-index: 1000; 
+            text-align: center; 
+            color: white;
+            backdrop-filter: blur(5px);
+        }
+        #f-icon { font-size: 8rem; margin-bottom: 20px; filter: drop-shadow(0 0 20px rgba(255,255,255,0.3)); }
+
+        /* טבלה מעוצבת */
+        .lb-box { 
+            max-height: 350px; 
+            overflow-y: auto; 
+            margin-top: 20px; 
+            background: rgba(255,255,255,0.5);
+            border-radius: 20px; 
+            padding: 10px;
+        }
+        table { width: 100%; border-collapse: separate; border-spacing: 0 8px; }
+        th { color: #747d8c; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px; }
+        td { 
+            padding: 15px; 
+            background: white; 
+            text-align: center; 
+            font-weight: bold;
+        }
+        td:first-child { border-radius: 0 15px 15px 0; color: var(--primary); font-size: 1.2rem; }
+        td:last-child { border-radius: 15px 0 0 15px; color: var(--accent); }
+
+        /* פס גלילה */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div id="score-val" class="score-bar">ניקוד: 0</div>
+
+        <div id="start" class="screen active">
+            <h1 style="font-size: 2.8rem; color: var(--primary); margin-bottom: 5px; text-align: center; text-shadow: 2px 2px 0px rgba(255,255,255,1);">מזל טוב! 🥳</h1>
+            <h2 id="welcome-text" style="text-align: center; font-weight: 300; letter-spacing: -1px;">החידון של אמה</h2>
+            <div style="width: 60px; height: 4px; background: var(--accent); margin: 15px auto; border-radius: 10px;"></div>
+            <p id="sub-msg" style="text-align: center; font-size: 1.1rem; color: #747d8c;">בואו נראה כמה אתם באמת מכירים את אמה</p>
+            <button class="btn" id="go-btn" onclick="checkAccess()">קדימה, מתחילים! ✨</button>
+        </div>
+
+        <div id="name" class="screen">
+            <h2 style="text-align: center; font-size: 1.8rem;">איך קוראים לך? 👋</h2>
+            <div style="display: flex; flex-direction: column; align-items: center;">
+                <input type="text" id="uname" placeholder="הקלד שם כאן...">
+                <button class="btn" onclick="setName()" style="width: 85%;">אני מוכן/ה!</button>
+            </div>
+        </div>
+
+        <div id="cats" class="screen">
+            <h3 style="margin-bottom: 5px;">בחר קטגוריה:</h3>
+            <p style="margin: 0 0 15px 0; font-size: 0.9rem; color: #747d8c;">כל קטגוריה היא עולם ומלואו...</p>
+            <div id="cat-list" class="cat-grid"></div>
+        </div>
+
+        <div id="quiz" class="screen">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h4 id="cat-name-display" style="background: rgba(255, 71, 87, 0.1); color: var(--primary); padding: 5px 15px; border-radius: 10px; margin: 0;"></h4>
+            </div>
+            <div style="position: relative;">
+                <img id="q-cat-img" style="width: 100%; height: 180px; object-fit: cover; border-radius: 25px; margin: 20px 0; display: none; box-shadow: 0 10px 20px rgba(0,0,0,0.1);">
+            </div>
+            <h2 id="q-text" style="margin: 10px 0; font-size: 1.4rem; line-height: 1.3;"></h2>
+            <div id="ans-list" style="display: flex; flex-direction: column; margin-top: 10px;"></div>
+        </div>
+
+        <div id="end" class="screen">
+            <h1 style="color: var(--primary); text-align: center; font-size: 2.2rem;">כל הכבוד! 🏆</h1>
+            <p style="text-align: center; color: #747d8c; margin-top: -10px;">סיימת את האתגר בהצלחה</p>
+            
+            <h3 style="text-align: center; margin-top: 20px; font-size: 1rem; color: var(--secondary);">טבלת המנצחים:</h3>
+            <div class="lb-box">
+                <table>
+                    <thead><tr><th>מקום</th><th>שם</th><th>ניקוד</th></tr></thead>
+                    <tbody id="lb-body"></tbody>
+                </table>
+            </div>
+            <button class="btn" id="replay-btn" style="display:none; width: 100%;" onclick="location.reload()">רוצה לנסות שוב? 🔄</button>
+        </div>
+    </div>
+
+    <div id="feedback" class="feedback">
+        <div id="f-icon"></div>
+        <h1 id="f-msg" style="font-size: 2.5rem; text-shadow: 0 5px 15px rgba(0,0,0,0.3);"></h1>
+    </div>
+
+    <script>
+        // הקוד הלוגי נשאר זהה לחלוטין כפי שביקשת
+        const config = {
+            apiKey: "AIzaSyAUtBa3ijyYQvsBXJOU5Obul18bTTLCB0s",
+            databaseURL: "https://happy-birthday-game-cdfca-default-rtdb.firebaseio.com"
+        };
+        firebase.initializeApp({ apiKey: config.apiKey, databaseURL: config.databaseURL });
+        const db = firebase.database();
+
+        const data = {
+            cats: [{"id":1,"name":"הכל על אמה","img":"https://lh3.googleusercontent.com/pw/AP1GczNPDzD33f3gPgRD_gcBRrMTPxwbUeLAU3qfazud3sy0AO5LTDhFJQLMsgOltgFp9bolHmGCtftjY3nQ-3xzgp7vlEjbkmqRPPsFF0wIQsvtiavZVlME=w2400"},{"id":2,"name":"החיות של אמה","img":"https://lh3.googleusercontent.com/pw/AP1GczPXe_tVlu9XJnqOqiHIg64KA1CTio2R63thIC1FAaQWa7IQMg3lUe88Jhv53UVbVDFVJRi-tDhkb8-0vEiCoXcLeKvBX8zpFydpd5Ctxe-zCn2fRxzE=w2400"}],
+            questions: {"1":[{"q":"באיזה תאריך אמה נולדה?","a":["26\\2\\2016","26\\6\\2016","26\\1\\2015","26\\7\\2016","26\\8\\2016"],"c":"26\\2\\2016"},{"q":"בת כמה אמה?","a":["10","9","11","12","8"],"c":"10"},{"q":"מה הצבע האהוב על אמה?","a":["אדום","כתום","ורוד","סגול","כחול"],"c":"אדום"},{"q":"איך קוראים לאח הקטן של אמה?","a":["תום","רועי","אדם","יוחננוף","שמואל"],"c":"תום"},{"q":"איך קוראים לאח הגדול של אמה?","a":["אדם","יוחננוף","תום","רועי","שמואל"],"c":"אדם"},{"q":"איך קוראים לאמא של אמה?","a":["רבקה","רותי","מיקה","רחל","ליה"],"c":"רבקה"},{"q":"איך קוראים לאבא של אמה?","a":["גיא","תום","יובל","אדם","ניב"],"c":"גיא"},{"q":"מה היום האהוב על אמה בשבוע?","a":["שבת","שני","ראשון","רביעי","שישי"],"c":"שבת"},{"q":"מה העונה המועדפת על אמה בשנה?","a":["קיץ","סתיו","חורף","כל התשובות נכונות","אביב"],"c":"קיץ"},{"q":"מה השם משפחה של אמה?","a":["רם","שם","קם","חם, רותחחחחחחח!!!!!!!","לם"],"c":"רם"}],"2":[{"q":"איך קראו לאוגר הראשון של אמה?","a":["מיץ","מיקי","מילקי","שוקו","שיקי"],"c":"מיץ"},{"q":"באיזה כיתה אמה הייתה כשהיה לה את האוגר הראשון שלה?","a":["א'","ד'","ב'","זה היה בגן","ג'"],"c":"א'"},{"q":"איך קראו לאוגר השני של אמה?","a":["מילקי","מיקי","מיץ","שיקי","שוקו"],"c":"מילקי"},{"q":"באיזה כיתה אמה היתה כשהיה לה את האוגר השני שלה?","a":["ב'","ד'","א'","זה היה בגן","ג'"],"c":"ב'"},{"q":"האם אמה רוצה עוד אוגר?","a":["כןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןן","כןןן","כןןןןןןןןןןןןןןןןןן","כןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןן","כן"],"c":"כןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןן"},{"q":"אם כןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןןן אז איך היא תקרא לו?","a":["שוקו","מיקי","מיץ","שיקי","מילקי"],"c":"שוקו"},{"q":"באיזה כיתה אמה מקווה שהיא תקבל את האוגר?","a":["ד'","ז'","ה'","ח'","ו'"],"c":"ד'"},{"q":"איך קראו לכלב הראשון שאמה החזיקה השנה?","a":["סטאר","מיקי","כוכב","נוקי","צ'וקי"],"c":"סטאר"},{"q":"איזה אוגר אמה הכי אהבה?","a":["שניהם","שוקו","מילקי","היא לא אהבה אף אחד מהם","מיץ"],"c":"שניהם"},{"q":"למה אמה אהבה אותם?","a":["כי הם מגעילים","כי הם מתוקים","כי הם מרירים","כי הם מלוחים","כי הם חמוצים"],"c":"כי הם מתוקים"}]},
+            allowReplay: false
+        };
+
+        let user = { name: "", score: 0, done: [] };
+        let cur = { cat: null, q: 0 };
+
+        function checkAccess() {
+            const status = localStorage.getItem("quiz_done_emmapro");
+            if (status === "done" && !data.allowReplay) {
+                showScreen("end");
+                loadLB();
+            } else {
+                showScreen("name");
+            }
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function setName() {
+            const val = document.getElementById('uname').value.trim();
+            if(!val) return;
+            user.name = val;
+            showScreen("cats");
+            renderCats();
+        }
+
+        function renderCats() {
+            const container = document.getElementById('cat-list');
+            container.innerHTML = "";
+            data.cats.forEach(c => {
+                const isDone = user.done.includes(c.id);
+                const div = document.createElement('div');
+                div.className = "cat-card " + (isDone ? "done" : "");
+                div.innerHTML = (c.img ? '<img src="'+c.img+'">' : '<div style="height:120px; background:#f1f2f6; border-radius:18px; margin-bottom:12px;"></div>') + '<b>'+c.name+'</b>';
+                div.onclick = () => !isDone && startCat(c.id);
+                container.appendChild(div);
+            });
+        }
+
+        function startCat(id) {
+            cur.cat = id; cur.q = 0;
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const q = data.questions[cur.cat][cur.q];
+            const catInfo = data.cats.find(c => c.id === cur.cat);
+            document.getElementById('cat-name-display').innerText = catInfo.name;
+            const img = document.getElementById('q-cat-img');
+            if(catInfo.img) { img.src = catInfo.img; img.style.display = 'block'; } else { img.style.display = 'none'; }
+            document.getElementById('q-text').innerText = q.q;
+            const alist = document.getElementById('ans-list');
+            alist.innerHTML = "";
+            [...q.a].sort(() => Math.random() - 0.5).forEach(ans => {
+                const b = document.createElement('div');
+                b.className = "ans-btn";
+                b.innerText = ans;
+                b.onclick = () => check(ans, q.c);
+                alist.appendChild(b);
+            });
+            showScreen("quiz");
+        }
+
+        function check(ans, correct) {
+            const isOk = ans === correct;
+            if(isOk) { user.score += 10; document.getElementById('score-val').innerText = "ניקוד: " + user.score; }
+            const f = document.getElementById('feedback');
+            document.getElementById('f-icon').innerText = isOk ? "🤩" : "😅";
+            document.getElementById('f-msg').innerText = isOk ? "נכון מאוד!" : "אופס, לא נורא...";
+            f.style.display = "flex";
+            setTimeout(() => {
+                f.style.display = "none";
+                cur.q++;
+                if(cur.q >= data.questions[cur.cat].length) {
+                    user.done.push(cur.cat);
+                    if(user.done.length === data.cats.length) finalize();
+                    else { showScreen("cats"); renderCats(); }
+                } else { showQuestion(); }
+            }, 1000);
+        }
+
+        function finalize() {
+            localStorage.setItem("quiz_done_emmapro", "done");
+            db.ref("leaderboard_emmapro").push({ name: user.name, score: user.score });
+            showScreen("end");
+            if(data.allowReplay) document.getElementById('replay-btn').style.display = "block";
+            loadLB();
+        }
+
+        function loadLB() {
+            db.ref("leaderboard_emmapro").on('value', snap => {
+                const vals = snap.val(); if(!vals) return;
+                const sorted = Object.values(vals).sort((a,b) => b.score - a.score);
+                const body = document.getElementById('lb-body');
+                body.innerHTML = "";
+                sorted.forEach((p, i) => {
+                    body.innerHTML += '<tr><td>'+(i+1)+'</td><td>'+p.name+'</td><td>'+p.score+'</td></tr>';
+                });
+            });
+        }
+    </script>
+</body>
+</html>
